@@ -2206,14 +2206,14 @@ class Component extends DCLogic {
         { id: 's', x: 60, y: 135 }, { id: 't', x: 240, y: 55 }, { id: 'x', x: 430, y: 55 },
         { id: 'y', x: 240, y: 215, lb: 1 }, { id: 'z', x: 430, y: 215, lb: 1 }
       ],
-      edges: [['s', 't', 6], ['s', 'y', 7], ['t', 'x', 5], ['t', 'y', 8, -26], ['t', 'z', -4, 90], ['x', 't', -2, -26], ['y', 'x', -3], ['y', 'z', 9], ['z', 's', 2, 90], ['z', 'x', 7, -26]]
+      edges: [['s', 't', 6], ['s', 'y', 7], ['t', 'x', 5, -26], ['t', 'y', 8, -26], ['t', 'z', -4, 90], ['x', 't', -2, -26], ['y', 'x', -3], ['y', 'z', 9], ['z', 's', 2, 90], ['z', 'x', 7, -26]]
     },
     GFW: {
       w: 460, h: 250, dir: true,
       nodes: [
         { id: '1', x: 100, y: 60 }, { id: '2', x: 350, y: 60 }, { id: '3', x: 350, y: 190, lb: 1 }, { id: '4', x: 100, y: 190, lb: 1 }
       ],
-      edges: [['1', '2', 3], ['1', '4', 7], ['2', '1', 8, -22], ['2', '3', 2], ['3', '1', 5], ['3', '4', 1], ['4', '1', 2, -22]]
+      edges: [['1', '2', 3, -22], ['1', '4', 7, -22], ['2', '1', 8, -22], ['2', '3', 2], ['3', '1', 5], ['3', '4', 1], ['4', '1', 2, -22]]
     },
     GFLOW: {
       w: 580, h: 270, dir: true,
@@ -2624,39 +2624,64 @@ class Component extends DCLogic {
   }
 
   tFloyd() {
-    const G = this.GRAPHS.GFW, S = [];
+    const G = this.GRAPHS.GFW, S = [], INF = this.INF;
     const ids = G.nodes.map((n) => n.id);
     const n = ids.length;
-    const D = [];
-    for (let i = 0; i < n; i++) { D.push([]); for (let j = 0; j < n; j++) D[i].push(i === j ? 0 : this.INF); }
-    G.edges.forEach((e) => { D[ids.indexOf(e[0])][ids.indexOf(e[1])] = e[2]; });
-    const num = (x) => x === this.INF ? 1e9 : x;
-    const P = (line, note, vars, hot, k) => S.push({
+    const D = [], PATH = [];
+    for (let i = 0; i < n; i++) {
+      D.push([]); PATH.push([]);
+      for (let j = 0; j < n; j++) { D[i].push(i === j ? 0 : INF); PATH[i].push(i === j ? [ids[i]] : null); }
+    }
+    G.edges.forEach((e) => { const a = ids.indexOf(e[0]), b = ids.indexOf(e[1]); D[a][b] = e[2]; PATH[a][b] = [e[0], e[1]]; });
+    const add = (a, b) => (a === INF || b === INF ? INF : a + b);
+    const less = (a, b) => a !== INF && (b === INF || a < b);
+    const pstr = (p) => p.join(' → ');
+    const pkeys = (p) => { const m = {}; for (let t = 0; t + 1 < p.length; t++) m[p[t] + '>' + p[t + 1]] = 'active'; return m; };
+    const P = (line, note, vars, hot, k, es, fresh) => S.push({
       g: 'GFW', line: line, note: note, vars: vars || [],
-      ns: (function () { const m = {}; ids.forEach((i2) => { m[i2] = k === i2 ? 'cur' : 'white'; }); return m; })(),
-      es: {}, labels: (function () { const m = {}; ids.forEach((i2) => { m[i2] = i2; }); return m; })(),
+      ns: ids.reduce((m, id, x) => { m[id] = x === k ? 'cur' : (hot && (hot.i === x || hot.j === x) ? 'gray' : 'white'); return m; }, {}),
+      es: es || {}, labels: ids.reduce((m, id) => { m[id] = ''; return m; }, {}),
+      mainLabel: 'G — vekten står på kanten',
       aux: [{
-        label: 'D — korteste avstander (rad i → kolonne j)', isMatrix: true, head: ids.slice(),
+        label: 'D' + (k === undefined ? '' : ' — runde k = ' + ids[k]) + ' (rad i = fra, kolonne j = til)', isMatrix: true, head: ids.slice(),
         rows: ids.map((rid, i) => ({
           head: rid,
-          cells: D[i].map((v, j) => ({ v: String(v), mark: hot && hot.i === i && hot.j === j ? 'key' : (hot && (hot.k === i || hot.k === j) ? 'compare' : (i === j ? 'out' : 'plain')) }))
+          cells: D[i].map((v, j) => ({
+            v: String(v),
+            mark: hot && hot.i === i && hot.j === j ? 'key'
+              : (hot && ((hot.i === i && hot.k === j) || (hot.k === i && hot.j === j)) ? 'compare'
+                : (fresh && fresh[i + ',' + j] ? 'done' : (i === j ? 'out' : 'plain')))
+          }))
         }))
       }]
     });
-    P(1, 'D⁽⁰⁾ = vektmatrisen W: D[i][j] er vekten av kanten i → j, 0 på diagonalen og ∞ når det ikke finnes noen kant.', [{ k: 'n', v: n }]);
+    P(1, 'D⁽⁰⁾ = vektmatrisen W: D[i][j] er vekten av kanten i → j, 0 på diagonalen og ∞ når det ikke finnes noen kant. Sjekk mot grafen: D[1][2] = 3 er kanten 1 → 2, og D[2][1] = 8 er kanten 2 → 1.', [{ k: 'n', v: n }]);
     for (let k = 0; k < n; k++) {
-      P(2, 'k = ' + ids[k] + ': nå tillater vi at stiene bruker ' + ids[k] + ' som MELLOMNODE (i tillegg til de forrige). Rekkefølgen på løkkene er avgjørende — k må være ytterst.', [{ k: 'k', v: ids[k] }], { k: k }, ids[k]);
+      const K = ids[k], fresh = {};
+      P(2, 'k = ' + K + ': nå får stiene også bruke ' + K + ' som MELLOMNODE. For hvert par (i, j) spør vi: blir det kortere å gå i ↝ ' + K + ' ↝ j? Rad ' + K + ', kolonne ' + K + ' og diagonalen endres aldri i denne runden (d[i][' + K + '] = min(d[i][' + K + '], d[i][' + K + '] + 0)), så vi hopper over dem her.', [{ k: 'k', v: K }], undefined, k, {}, fresh);
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
-          const via = num(D[i][k]) + num(D[k][j]);
-          const old = num(D[i][j]);
-          const better = via < old;
-          P(6, 'd[' + ids[i] + '][' + ids[j] + '] = min(' + D[i][j] + ', ' + D[i][k] + ' + ' + D[k][j] + ') = ' + (better ? via + ' → forbedret ved å gå om ' + ids[k] : String(D[i][j]) + ' → uendret'), [{ k: 'k', v: ids[k] }, { k: 'i', v: ids[i] }, { k: 'j', v: ids[j] }], { i: i, j: j, k: k }, ids[k]);
-          if (better) D[i][j] = via;
+          if (i === j || i === k || j === k) continue;
+          const I = ids[i], J = ids[j];
+          const via = add(D[i][k], D[k][j]), old = D[i][j];
+          const hot = { i: i, j: j, k: k };
+          const vars = [{ k: 'k', v: K }, { k: 'i', v: I }, { k: 'j', v: J }];
+          const expr = 'd[' + I + '][' + J + '] = min(d[' + I + '][' + J + '], d[' + I + '][' + K + '] + d[' + K + '][' + J + ']) = min(' + old + ', ' + D[i][k] + ' + ' + D[k][j] + ')';
+          if (less(via, old)) {
+            D[i][j] = via; PATH[i][j] = PATH[i][k].concat(PATH[k][j].slice(1)); fresh[i + ',' + j] = true;
+            P(6, expr + ' = ' + via + '. Forbedret! Den nye stien er ' + pstr(PATH[i][j]) + ' (' + (old === INF ? 'før fantes ingen sti' : 'før: ' + old) + ').', vars, hot, k, pkeys(PATH[i][j]), fresh);
+          } else {
+            const why = via === INF ? (D[i][k] === INF ? 'det finnes ingen sti ' + I + ' ↝ ' + K + ' ennå' : 'det finnes ingen sti ' + K + ' ↝ ' + J + ' ennå') : 'omveien via ' + K + ' er ikke kortere';
+            P(6, expr + ' = ' + old + ' — uendret, ' + why + '.', vars, hot, k, PATH[i][j] ? pkeys(PATH[i][j]) : {}, fresh);
+          }
         }
       }
+      const cnt = Object.keys(fresh).length;
+      P(2, 'Ferdig med k = ' + K + ': D' + String(k + 1).split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('') + ' har ' + (cnt ? cnt + ' forbedret' + (cnt === 1 ? '' : 'e') + ' verdi' + (cnt === 1 ? '' : 'er') + ' (uthevet)' : 'ingen endringer') + '. Nå inneholder D korteste stier med mellomnoder blant {' + ids.slice(0, k + 1).join(', ') + '}.', [{ k: 'k', v: K }], undefined, undefined, {}, fresh);
     }
-    P(7, 'return D⁽ⁿ⁾. Tre nøstede løkker gir Θ(V³) uansett hvor mange kanter grafen har — men algoritmen finner korteste sti mellom ALLE par, og tåler negative vekter (bare ikke negative sykler).', [{ k: 'n', v: n }]);
+    const paths = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && PATH[i][j] && PATH[i][j].length > 2) paths.push(ids[i] + '→' + ids[j] + ': ' + pstr(PATH[i][j]) + ' = ' + D[i][j]);
+    P(7, 'return D⁽ⁿ⁾. Verdiene som ikke er direkte kanter, kommer fra disse stiene: ' + paths.join(';  ') + '. Tre nøstede løkker gir Θ(V³) uansett antall kanter.', [{ k: 'n', v: n }]);
     return S;
   }
 
@@ -3038,7 +3063,8 @@ class Component extends DCLogic {
       id: 'tclosure', name: 'TRANSITIVE-CLOSURE', no: 'Transitiv tillukning', tag: 'Alle par', lec: 'F11', family: 'Dynamisk programmering · boolsk matrise', graph: true,
       best: 'Θ(V³)', avg: 'Θ(V³)', worst: 'Θ(V³)', mem: 'Θ(V²)',
       hint: 'Grønne kanter er stier som ikke fantes som kanter i G.',
-      glegend: [['white', 'node'], ['cur', 'k — mellomnoden']],
+      hint: 'Tallet på kanten er vekten. I matrisen D er rad = fra-node i og kolonne = til-node j, så D[i][j] leses «fra i til j».',
+      glegend: [['white', 'node'], ['cur', 'k — mellomnoden'], ['gray', 'i og j — paret som vurderes']],
       idea: 'Finner for hvert par (i, j) om det finnes en sti fra i til j. Samme oppbygning som Floyd-Warshall: i runde k får stiene bruke nodene 1..k som mellomnoder, og t[i][j] blir 1 hvis det fantes en sti fra før, eller en sti i ↝ k og en sti k ↝ j.',
       invariant: 't⁽ᵏ⁾ᵢⱼ = 1 hvis og bare hvis det finnes en sti fra i til j der alle mellomnodene er i {1, …, k}.',
       proof: 'En sti med mellomnoder i {1..k} bruker enten ikke k (da er t⁽ᵏ⁻¹⁾ᵢⱼ = 1), eller den går i ↝ k ↝ j der begge delene bare bruker {1..k−1}. Tre nøstede løkker gir Θ(n³). Resultatet er grafen G* = (V, E*), der (i, j) ∈ E* hvis og bare hvis j kan nås fra i.',
@@ -3547,12 +3573,13 @@ class Component extends DCLogic {
           const cx = (A2.x + B2.x) / 2 + (-dy / L) * curve, cy = (A2.y + B2.y) / 2 + (dx / L) * curve;
           const p1 = trim(A2, { x: cx, y: cy }, 22), p2 = trim(B2, { x: cx, y: cy }, G.dir ? 27 : 22);
           const mx = (p1.x + 2 * cx + p2.x) / 4, my = (p1.y + 2 * cy + p2.y) / 4;
+          const off = curve < 0 ? -15 : 15; // etiketten på samme side som kurven bøyer seg
           const lab = (s.eLabels || {})[key] !== undefined ? (s.eLabels || {})[key] : (e[2] === undefined ? '' : String(e[2]));
           return {
             d: 'M ' + p1.x.toFixed(1) + ' ' + p1.y.toFixed(1) + ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1),
             stroke: st.stroke, w: st.w, marker: G.dir ? 'url(#arw-' + state + ')' : '',
-            label: lab, lx: mx + (-dy / L) * 15, ly: my + (dx / L) * 15 + 5,
-            lxp: ((mx + (-dy / L) * 15) / G.w * 100).toFixed(2), lyp: ((my + (dx / L) * 15) / G.h * 100).toFixed(2),
+            label: lab, lx: mx + (-dy / L) * off, ly: my + (dx / L) * off + 5,
+            lxp: ((mx + (-dy / L) * off) / G.w * 100).toFixed(2), lyp: ((my + (dx / L) * off) / G.h * 100).toFixed(2),
             lfg: state === 'plain' || state === 'reject' ? 'var(--color-neutral-700)' : 'var(--color-accent-800)'
           };
         });
