@@ -21,5 +21,5 @@ note: Push skjer lokalt fra brukerens maskin — dette prosjektet kan lese fra G
 | Sorteringsalgoritmer (10) | Algoritmevisualisering.dc.html |
 | Datastrukturer (5) | Algoritmevisualisering.dc.html |
 | Dynamisk programmering og grådighet (6) | Algoritmevisualisering.dc.html |
-| Grafalgoritmer (13) | Algoritmevisualisering.dc.html |
+| Grafalgoritmer (14) | Algoritmevisualisering.dc.html |
 | Deploy-bygg | index.html (generert fra Algoritmevisualisering.dc.html) |

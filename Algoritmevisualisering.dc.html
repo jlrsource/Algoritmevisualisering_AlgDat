@@ -430,7 +430,8 @@ class Component extends DCLogic {
     dagsp: { aux: 265, stack: 0, card: 0 },
     dijkstra: { aux: 390, stack: 0, card: 0 },
     floyd: { aux: 235, stack: 0, card: 0 },
-    maxflow: { aux: 140, stack: 0, card: 0 }
+    maxflow: { aux: 140, stack: 0, card: 0 },
+    edmonds: { aux: 390, stack: 0, card: 0 }
   };
 
   PTRS = { insertion: ['i', 'j'], merge: ['k'], quick: ['i', 'j'], heap: ['i', 'l', 'r'], bisect: ['p', 'q', 'r'], pq: ['i'], cutrod: ['i'], lcs: ['i'], knapsack: ['i'], activity: ['m', 'k'], counting: ['j'], bucket: ['i'], rselect: ['q'], radix: [] };
@@ -465,7 +466,7 @@ class Component extends DCLogic {
     graph: {
       list: 'GRAPH_ALGOS', title: 'Grafalgoritmer', crumb: 'Grafalgoritmer', back: 'grafalgoritmer', lec: 'F8–F12',
       blurb: 'Traversering, topologisk sortering, sterke komponenter, spenntrær, korteste sti og maksimal flyt — tegnet som graf.',
-      intro: 'Tretten algoritmer på grafer (F8–F12): traversering (BFS, DFS), rekkefølge og komponenter (topologisk sortering, sterke komponenter), minimale spenntrær (Kruskal, Prim), korteste sti fra én (Bellman-Ford, DAG, Dijkstra), fra alle (Floyd-Warshall, transitiv tillukning, Johnson) og maksimal flyt. Fargene følger CLRS: hvit = uoppdaget, grå = oppdaget, svart = ferdig.'
+      intro: 'Fjorten algoritmer på grafer (F8–F12): traversering (BFS, DFS), rekkefølge og komponenter (topologisk sortering, sterke komponenter), minimale spenntrær (Kruskal, Prim), korteste sti fra én (Bellman-Ford, DAG, Dijkstra), fra alle (Floyd-Warshall, transitiv tillukning, Johnson) og maksimal flyt (Ford-Fulkerson, Edmonds-Karp). Fargene følger CLRS: hvit = uoppdaget, grå = oppdaget, svart = ferdig.'
     }
   };
 
@@ -922,7 +923,32 @@ class Component extends DCLogic {
         L(2, 'for each edge (u,v) ∈ p'),
         L(3, 'øk flyten langs (u,v) med cf(p)'),
         B(),
-        L(0, '// EDMONDS-KARP: velg p som korteste sti (BFS)')
+        L(0, '// metoden sier ikke HVORDAN p velges — se EDMONDS-KARP')
+      ],
+      edmonds: [
+        H('EDMONDS-KARP(G, s, t)'),
+        L(1, 'for each edge (u,v) ∈ G.E: (u,v).f = 0'),
+        L(1, 'repeat'),
+        L(2, 'BFS(G_f, s)      // fyller inn v.π'),
+        L(2, 'if t.π == NIL: return f'),
+        L(2, 'p = stien s ↝ t langs π-pekerne'),
+        L(2, 'cf(p) = min{ cf(u,v) : (u,v) ∈ p }'),
+        L(2, 'for each edge (u,v) ∈ p'),
+        L(3, 'if (u,v) ∈ G.E'),
+        L(4, '(u,v).f = (u,v).f + cf(p)'),
+        L(3, 'else (v,u).f = (v,u).f − cf(p)'),
+        B(),
+        H('BFS(G_f, s)'),
+        L(1, 'for each v ∈ G.V: v.π = NIL'),
+        L(1, 's.π = s;  Q = ⟨s⟩'),
+        L(1, 'while Q ≠ ∅'),
+        L(2, 'u = DEQUEUE(Q)'),
+        L(2, 'for each v med cf(u,v) > 0'),
+        L(3, 'if v.π == NIL'),
+        L(4, 'v.π = u;  ENQUEUE(Q, v)'),
+        B(),
+        L(0, '// cf(u,v) = c(u,v) − (u,v).f  hvis (u,v) ∈ G.E'),
+        L(0, '// cf(u,v) = (v,u).f           hvis (v,u) ∈ G.E')
       ],
       bisect: [
         H('BISECT(A, p, r, v)'),
@@ -2213,7 +2239,7 @@ class Component extends DCLogic {
   gtrace(id) {
     const f = {
       bfs: 'tBfs', dfs: 'tDfs', topo: 'tTopo', scc: 'tScc', kruskal: 'tKruskal', prim: 'tPrim',
-      bellman: 'tBellman', dagsp: 'tDagsp', dijkstra: 'tDijkstra', floyd: 'tFloyd', tclosure: 'tClosure', johnson: 'tJohnson', maxflow: 'tMaxflow'
+      bellman: 'tBellman', dagsp: 'tDagsp', dijkstra: 'tDijkstra', floyd: 'tFloyd', tclosure: 'tClosure', johnson: 'tJohnson', maxflow: 'tMaxflow', edmonds: 'tEdmonds'
     }[id];
     return f ? this[f]() : [];
   }
@@ -2653,7 +2679,7 @@ class Component extends DCLogic {
         const fwd = path[i] + '>' + path[i + 1];
         if (cap[fwd] !== undefined) hot[fwd] = 'active'; else hot[path[i + 1] + '>' + path[i]] = 'active';
       }
-      P(2, 'BFS i restnettverket finner den forsterkende stien ' + path.join(' → ') + '.', [{ k: 'sti', v: path.length - 1 + ' kanter' }], path, hot);
+      P(2, 'Vi finner en forsterkende sti i restnettverket: ' + path.join(' → ') + '. Metoden sier ikke hvordan — her er stiene valgt for hånd.', [{ k: 'sti', v: path.length - 1 + ' kanter' }], path, hot);
       P(3, 'Flaskehalsen er cf(p) = ' + amt + ' — den minste restkapasiteten langs stien. Mer enn dette kan ikke sendes.', [{ k: 'cf(p)', v: amt }], path, hot);
       for (let i = 0; i + 1 < path.length; i++) {
         const fwd = path[i] + '>' + path[i + 1], bwd = path[i + 1] + '>' + path[i];
@@ -2666,8 +2692,97 @@ class Component extends DCLogic {
     augment(['s', 'v1', 'v3', 't'], 12);
     augment(['s', 'v2', 'v4', 't'], 4);
     augment(['s', 'v2', 'v4', 'v3', 't'], 7, 'v4 → v3');
-    P(2, 'BFS finner ingen sti fra s til t i restnettverket lenger → while-løkka stopper. Max-flow/min-cut: verdien |f| = ' + total + ' er lik kapasiteten til minste snitt, og det er beviset på at flyten er maksimal.', [{ k: '|f|', v: total }], null, {});
+    P(2, 'Det finnes ingen sti fra s til t i restnettverket lenger → while-løkka stopper. Max-flow/min-cut: verdien |f| = ' + total + ' er lik kapasiteten til minste snitt, og det er beviset på at flyten er maksimal.', [{ k: '|f|', v: total }], null, {});
     return S;
+  }
+
+  tEdmonds() {
+    const G = this.GRAPHS.GFLOW, S = [];
+    const ids = G.nodes.map((n) => n.id);
+    const cap = {}, flow = {};
+    G.edges.forEach((e) => { cap[e[0] + '>' + e[1]] = e[2]; flow[e[0] + '>' + e[1]] = 0; });
+    // restkanter ut av u: framlengs (cf = c − f) og baklengs (cf = f), i kantrekkefølge
+    const resid = (u) => {
+      const r = [];
+      G.edges.forEach((e) => {
+        const k = e[0] + '>' + e[1];
+        if (e[0] === u && cap[k] - flow[k] > 0) r.push({ v: e[1], cf: cap[k] - flow[k], key: k, fwd: true });
+        if (e[1] === u && flow[k] > 0) r.push({ v: e[0], cf: flow[k], key: k, fwd: false });
+      });
+      return r;
+    };
+    const allResid = () => { const r = []; ids.forEach((u) => resid(u).forEach((a) => r.push(Object.assign({ u: u }, a)))); return r; };
+    let total = 0, iter = 0;
+    let st = {}, d = {}, pi = {}, piE = {}, Q = [], path = null, pathKeys = {}, cut = null;
+    const reset = () => { ids.forEach((i) => { st[i] = 'white'; d[i] = ''; pi[i] = '–'; piE[i] = null; }); Q = []; };
+    reset();
+    const arcName = (a) => a.u + '→' + a.v;
+    const P = (line, note, vars, cur, hot) => {
+      const es = {};
+      if (path) Object.keys(pathKeys).forEach((k) => { es[k] = 'active'; });
+      else ids.forEach((i) => { if (piE[i]) es[piE[i].key] = 'tree'; });
+      if (hot) es[hot] = 'active';
+      const R = allResid();
+      S.push({
+        g: 'GFLOW', line: line, note: note, vars: vars || [],
+        ns: ids.reduce((m, i) => {
+          m[i] = cur === i ? 'cur' : (cut ? (cut[i] ? 'done' : 'white') : (path ? (path.indexOf(i) >= 0 ? 'done' : 'white') : st[i]));
+          return m;
+        }, {}),
+        es: es, labels: path || cut ? ids.reduce((m, i) => { m[i] = ''; return m; }, {}) : Object.assign({}, d),
+        eLabels: Object.keys(cap).reduce((m, k) => { m[k] = flow[k] + '/' + cap[k]; return m; }, {}),
+        aux: [
+          this.gcells('Q — FIFO-kø (node : d)', Q, (n) => String(d[n]), () => 'compare'),
+          this.gtable('π — forgjenger i BFS-treet', ids, pi),
+          { label: 'G_f — restkanter med cf > 0 (mørk = baklengs)', isCells: true, cells: R.map((a) => ({ v: String(a.cf), sub: arcName(a), mark: a.fwd ? 'plain' : 'pivot', ptr: '' })) }
+        ]
+      });
+    };
+    P(1, 'Alle kanter starter med f = 0. Kantetiketten er f/c. Edmonds-Karp er Ford-Fulkerson der den forsterkende stien alltid er en KORTESTE sti (færrest kanter) i restnettverket — funnet med BFS.', [{ k: '|f|', v: 0 }]);
+    for (;;) {
+      iter++;
+      reset();
+      P(3, 'Iterasjon ' + iter + ': kjør BFS fra s i restnettverket G_f. Bare restkanter med cf > 0 kan brukes — inkludert baklengs-kanter der det allerede går flyt.', [{ k: 'iter', v: iter }, { k: '|f|', v: total }]);
+      pi.s = 's'; st.s = 'gray'; d.s = 0; Q = ['s'];
+      P(14, 's.π = s og Q = ⟨s⟩. Tallet i noden er BFS-avstanden d (antall kanter fra s).', [{ k: 'iter', v: iter }]);
+      while (Q.length) {
+        const u = Q.shift();
+        P(16, 'u = DEQUEUE(Q) = ' + u + ' (d = ' + d[u] + ').', [{ k: 'u', v: u }, { k: 'd[u]', v: d[u] }], u);
+        for (const a of resid(u)) {
+          if (pi[a.v] !== '–') continue;
+          pi[a.v] = u; piE[a.v] = a; d[a.v] = d[u] + 1; st[a.v] = 'gray'; Q.push(a.v);
+          P(19, 'Restkanten ' + u + ' → ' + a.v + ' har cf = ' + a.cf + (a.fwd ? ' (framlengs: ' + cap[a.key] + ' − ' + flow[a.key] + ')' : ' (BAKLENGS: vi kan angre ' + flow[a.key] + ' enheter flyt på ' + a.key.replace('>', ' → ') + ')') + ', og ' + a.v + ' er uoppdaget → ' + a.v + '.π = ' + u + ', ENQUEUE.', [{ k: 'u', v: u }, { k: 'v', v: a.v }, { k: 'cf', v: a.cf }], u, a.key);
+        }
+        st[u] = 'black';
+      }
+      if (pi.t === '–') {
+        P(4, 'Køen er tom, og t.π = NIL: t kan ikke nås fra s i G_f. Det finnes ingen forsterkende sti, så f er maksimal.', [{ k: '|f|', v: total }]);
+        cut = {}; ids.forEach((i) => { cut[i] = pi[i] !== '–'; });
+        const Sside = ids.filter((i) => cut[i]), cutE = G.edges.filter((e) => cut[e[0]] && !cut[e[1]]);
+        P(4, 'Minste snitt: S = {' + Sside.join(', ') + '} (nåbare fra s i G_f), T = resten. Kantene over snittet er ' + cutE.map((e) => e[0] + '→' + e[1] + ' (' + e[2] + ')').join(', ') + ' med kapasitet ' + cutE.map((e) => e[2]).join(' + ') + ' = ' + cutE.reduce((x, e) => x + e[2], 0) + ' = |f|. Max-flow/min-cut i praksis.', [{ k: '|f|', v: total }, { k: 'c(S,T)', v: cutE.reduce((x, e) => x + e[2], 0) }]);
+        return S;
+      }
+      const p = ['t']; while (p[0] !== 's') p.unshift(pi[p[0]]);
+      const arcs = p.slice(1).map((v) => piE[v]);
+      P(4, 'Køen er tom, og t.π = ' + pi.t + ' ≠ NIL → t er nådd, og det finnes en forsterkende sti.', [{ k: 'd[t]', v: d.t }]);
+      path = p; pathKeys = {}; arcs.forEach((a) => { pathKeys[a.key] = true; });
+      P(5, 'Følg π-pekerne baklengs fra t: p = ' + p.join(' → ') + ' med ' + (p.length - 1) + ' kanter. BFS garanterer at ingen kortere forsterkende sti finnes.', [{ k: '|p|', v: p.length - 1 }]);
+      const amt = Math.min.apply(null, arcs.map((a) => a.cf));
+      P(6, 'cf(p) = min{' + arcs.map((a) => a.cf).join(', ') + '} = ' + amt + '. Restkanten med cf = ' + amt + ' er kritisk — den forsvinner fra G_f etter økningen.', [{ k: 'cf(p)', v: amt }]);
+      for (let i = 0; i < arcs.length; i++) {
+        const a = arcs[i], u = p[i], v = p[i + 1];
+        if (a.fwd) {
+          flow[a.key] += amt;
+          P(9, '(' + u + ',' + v + ') ∈ G.E → (' + u + ',' + v + ').f = ' + (flow[a.key] - amt) + ' + ' + amt + ' = ' + flow[a.key] + '.', [{ k: 'u', v: u }, { k: 'v', v: v }, { k: 'cf(p)', v: amt }], null, a.key);
+        } else {
+          flow[a.key] -= amt;
+          P(10, '(' + u + ',' + v + ') er en BAKLENGS-kant → (' + v + ',' + u + ').f = ' + (flow[a.key] + amt) + ' − ' + amt + ' = ' + flow[a.key] + '. Flyt som gikk ' + v + ' → ' + u + ' blir omdirigert.', [{ k: 'u', v: u }, { k: 'v', v: v }, { k: 'cf(p)', v: amt }], null, a.key);
+        }
+      }
+      total += amt;
+      P(2, 'Stien er forsterket. |f| = ' + total + '. Neste BFS kjøres på det oppdaterte restnettverket.', [{ k: '|f|', v: total }]);
+      path = null; pathKeys = {};
+    }
   }
 
   tClosure() {
@@ -2952,17 +3067,34 @@ class Component extends DCLogic {
       ]
     },
     {
-      id: 'maxflow', lec: 'F12', name: 'FORD-FULKERSON', no: 'Maksimal flyt (Edmonds-Karp)', tag: 'Maks flyt', family: 'Restnettverk · forsterkende stier', graph: true,
-      best: 'O(V·E²)', avg: 'O(V·E²)', worst: 'O(V·E²)', mem: 'O(V+E)',
+      id: 'maxflow', lec: 'F12', name: 'FORD-FULKERSON', no: 'Maksimal flyt (metoden)', tag: 'Maks flyt', family: 'Restnettverk · forsterkende stier', graph: true,
+      best: 'O(E·|f*|)', avg: 'O(E·|f*|)', worst: 'O(E·|f*|)', mem: 'O(V+E)',
       idea: 'Start med flyt 0, finn en sti fra s til t i restnettverket, og send så mye som flaskehalsen tillater. Gjenta til ingen sti finnes. Restnettverket har også baklengs-kanter, så tidligere valg kan angres.',
       invariant: 'f er alltid en lovlig flyt (kapasitetsbegrensning og flytbevaring holder). Flyten er maksimal nøyaktig når restnettverket ikke har noen sti fra s til t.',
-      proof: 'Max-flow/min-cut-teoremet: |f| = kapasiteten til et minste snitt ⟺ ingen forsterkende sti finnes. Med BFS som stifinner (Edmonds-Karp) vokser stiene monotont i lengde, og hver kant blir kritisk O(V) ganger, så antall iterasjoner er O(V·E) og totalen O(V·E²) — uavhengig av kapasitetsverdiene. Med vilkårlig stivalg og irrasjonale kapasiteter kan Ford-Fulkerson i teorien kjøre evig.',
+      proof: 'Max-flow/min-cut-teoremet: |f| = kapasiteten til et minste snitt ⟺ ingen forsterkende sti finnes. Med heltallskapasiteter øker |f| med minst 1 per iterasjon, og hver iterasjon tar O(E), så kjøretiden er O(E·|f*|). Med BFS som stifinner (Edmonds-Karp) blir den O(V·E²) — uavhengig av kapasitetsverdiene. Med vilkårlig stivalg og irrasjonale kapasiteter kan Ford-Fulkerson i teorien kjøre evig.',
       when: 'Maksimal gjennomstrømming i nettverk, bipartitt matching, oppgavefordeling og segmentering — mange problemer kan reduseres til maks flyt.',
       pitfalls: [
         'Baklengs-kantene i restnettverket er nødvendige — uten dem blir svaret ikke maksimalt.',
         'Ford-Fulkerson er en METODE; kjøretiden avhenger av hvordan stien velges. Edmonds-Karp = BFS.',
         'Flaskehalsen er MINSTE restkapasitet langs stien, ikke minste kapasitet i grafen.',
         'Maks flyt = min snitt. Blir du bedt om minste snitt: kjør maks flyt, og snittet er nodene som er nåbare fra s i restnettverket.'
+      ]
+    },
+    {
+      id: 'edmonds', lec: 'F12', name: 'EDMONDS-KARP', no: 'Maksimal flyt med BFS', tag: 'Maks flyt', family: 'Ford-Fulkerson · korteste forsterkende sti', graph: true,
+      best: 'O(V·E²)', avg: 'O(V·E²)', worst: 'O(V·E²)', mem: 'O(V+E)',
+      hint: 'Tallet i noden er BFS-avstanden d fra s i restnettverket. Tallet på kanten er f/c — flyt av kapasitet.',
+      glegend: [['white', 'uoppdaget i BFS'], ['gray', 'i køen'], ['black', 'ferdig i BFS'], ['cur', 'u — tas ut av køen'], ['done', 'på stien p / S-siden av snittet']],
+      idea: 'Ford-Fulkerson der den forsterkende stien alltid finnes med BFS i restnettverket. Da er stien en korteste sti målt i antall kanter, og antall iterasjoner blir begrenset av grafens størrelse — ikke av kapasitetene.',
+      invariant: 'f er alltid en lovlig flyt. I tillegg øker BFS-avstanden δ_f(s, v) i restnettverket monotont (avtar aldri) for hver node v etter hver forsterkning.',
+      proof: 'Monotonilemmaet: forsterkning langs en korteste sti fjerner minst én kritisk kant og legger bare til baklengs-kanter som går fra høyere til lavere BFS-nivå — ingen av dem gjør noen sti kortere. En kant (u,v) kan bare bli kritisk igjen etter at (v,u) har vært på en forsterkende sti, og mellom to slike ganger øker δ_f(s, u) med minst 2. Siden δ_f(s, u) ≤ |V| − 2, blir hver kant kritisk O(V) ganger. Det gir O(V·E) iterasjoner, hver med en BFS i O(E), totalt O(V·E²).',
+      when: 'Når du trenger maks flyt med en garantert polynomisk kjøretid uansett kapasiteter — også store eller irrasjonale. Standardsvaret på eksamen når det spørres etter en konkret maks flyt-algoritme.',
+      pitfalls: [
+        'BFS kjøres på RESTNETTVERKET G_f, ikke på G — med baklengs-kanter og uten mettede kanter.',
+        'Kjøretiden O(V·E²) avhenger ikke av |f*|. Generell Ford-Fulkerson med heltallskapasiteter er O(E·|f*|).',
+        'Det er BFS-avstanden (antall kanter), ikke kapasiteten, som avgjør hvilken sti som velges. Den korteste stien er ikke nødvendigvis den med størst flaskehals.',
+        'Når BFS ikke når t, er nodene den nådde S-siden av et minste snitt — gratis biprodukt.',
+        'Antiparallelle kanter (u,v) og (v,u) i G gir to ulike restkanter mellom samme par. Hold styr på hvilken kant flyten endres på.'
       ]
     }
   ];
